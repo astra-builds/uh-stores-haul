@@ -34,10 +34,26 @@ type Store = { client?: Client; ready?: Promise<Client>; queue: Promise<unknown>
 const globalStore = globalThis as unknown as { __uhStore?: Store };
 const store: Store = (globalStore.__uhStore ??= { queue: Promise.resolve() });
 
+/** Where the database lives. Our own names win; the others are what Turso's Vercel integration creates. */
+export function databaseConfig(env: Record<string, string | undefined> = process.env) {
+  const pairs = [
+    ["DATABASE_URL", "DATABASE_AUTH_TOKEN"],
+    ["DATABASE_TURSO_DATABASE_URL", "DATABASE_TURSO_AUTH_TOKEN"],
+    ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN"],
+  ] as const;
+  for (const [url, token] of pairs) {
+    if (env[url]) return { url: env[url], authToken: env[token] || undefined };
+  }
+  if (env.VERCEL) {
+    throw new Error("No database is configured. Set DATABASE_URL and DATABASE_AUTH_TOKEN; Vercel cannot keep a local file.");
+  }
+  return { url: "file:./data/store.db", authToken: undefined };
+}
+
 function connect(): Client {
-  const url = process.env.DATABASE_URL || "file:./data/store.db";
-  if (url.startsWith("file:")) mkdirSync(dirname(url.slice("file:".length)) || ".", { recursive: true });
-  return createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN || undefined });
+  const config = databaseConfig();
+  if (config.url.startsWith("file:")) mkdirSync(dirname(config.url.slice("file:".length)) || ".", { recursive: true });
+  return createClient(config);
 }
 
 /** The ready-to-use database: schema created and catalogue seeded on first run. */

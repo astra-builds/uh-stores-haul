@@ -1,0 +1,10 @@
+# Never upload: raw screenshots with customer chats, local secrets and data
+products.png
+products2.png
+.directory
+.env*
+data
+.claude
+.worktrees
+node_modules
+.next
