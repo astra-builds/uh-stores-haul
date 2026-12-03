@@ -53,6 +53,8 @@ Porcelain shop floor, mulberry velvet and the logo's thick-to-thin gold.
 - Colours and type are tokens in `src/app/globals.css`. Use `porcelain`, `pearl`, `velvet`,
   `velvet-soft`, `bronze`, `gold`, `champagne`, `ink`, `muted`, `line`, `hibiscus`. No other hues.
 - Display: Bodoni Moda (headings). Body and interface: Anek Bangla (covers Bangla and ৳).
+- Prices and totals use `.price` (Anek), never Bodoni: its hairline diagonal makes a 4 read as a 1.
+  Small serif text uses `.serif-small`.
 - Reuse `.shell`, `.t-1/.t-2/.t-3`, `.btn-*`, `.input`, `.field`, `.panel`, `.tray`, `.link`.
 - Gold `#a97e45` is for borders and large type. Small text uses `ink`, `bronze` or `muted`.
 - The 3D rings on the landing page are the one showpiece. Keep everything else quiet.

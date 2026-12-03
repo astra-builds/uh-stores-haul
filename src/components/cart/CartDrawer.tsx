@@ -93,7 +93,7 @@ export function CartDrawer() {
             <div className="grid gap-3 border-t border-line px-6 pt-5 pb-6">
               <div className="flex items-baseline justify-between">
                 <span>Subtotal</span>
-                <span className="font-display text-2xl">{formatBDT(subtotal)}</span>
+                <span className="price text-2xl">{formatBDT(subtotal)}</span>
               </div>
               <p className="hint">Delivery is added at checkout based on your area.</p>
               <Link href="/checkout" className="btn btn-primary" onClick={() => cart.setOpen(false)}>Check out</Link>
