@@ -3,8 +3,8 @@
  * transaction, which we then look up at SSLCommerz ourselves.
  */
 import {
-  OrderError, confirmGatewayPayment, failGatewayPayment, getOrder, getOrderByTranId, holdGatewayPayment, orderEvents,
-  startGatewayAttempt,
+  OrderError, confirmGatewayPayment, failGatewayPayment, gatewayConfigured, getOrder, getOrderByTranId,
+  holdGatewayPayment, orderEvents, startGatewayAttempt,
 } from "@/lib/orders";
 import type { Order } from "@/lib/types";
 import { GatewayError, createSession, queryTransactions, validateTransaction, type GatewayRecord } from "./sslcommerz";
@@ -47,7 +47,10 @@ async function apply(record: GatewayRecord, tranId: string, order: Order): Promi
   const currencies = [record.currency, record.currencyType].filter(Boolean);
 
   let reason = "";
-  if (!currencies.length || currencies.some((c) => c !== "BDT")) {
+  if (!gatewayConfigured()) {
+    // For example sandbox money reaching a live site that still holds orders from testing.
+    reason = "Online payment is not switched on for real money here";
+  } else if (!currencies.length || currencies.some((c) => c !== "BDT")) {
     reason = `Gateway currency ${currencies.join("/") || "missing"}, expected BDT`;
   } else if (record.riskLevel !== "0") {
     reason = `Gateway risk level ${record.riskLevel || "missing"}`;
@@ -131,6 +134,7 @@ export type PaymentStart =
 export async function beginPayment(order: Order): Promise<PaymentStart> {
   if (order.paymentMethod !== "sslcommerz") return { kind: "settled" };
   if (!["awaiting", "failed"].includes(order.paymentStatus)) return { kind: "settled" };
+  if (!gatewayConfigured()) return { kind: "blocked", message: "Online payment is not available right now. Message us about this order." };
 
   const earlier = await reconcileOrder(order);
   if (earlier.result === "paid" || earlier.result === "review") return { kind: "settled" };

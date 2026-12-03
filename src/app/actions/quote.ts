@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import type { CartLine } from "@/components/cart/cart-store";
+import { freeAbandonedStock } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import type { ProductImage } from "@/lib/types";
 import { MAX_LINES, MAX_QTY_PER_LINE, cartLineSchema } from "@/lib/validation";
@@ -10,6 +11,7 @@ import { MAX_LINES, MAX_QTY_PER_LINE, cartLineSchema } from "@/lib/validation";
 export async function quoteCart(input: { variantId: string; qty: number }[]): Promise<CartLine[]> {
   const parsed = z.array(cartLineSchema).max(MAX_LINES).safeParse(input);
   if (!parsed.success || !parsed.data.length) return [];
+  await freeAbandonedStock();
   const client = await db();
   const { rows } = await client.execute({
     sql: `SELECT v.id AS variant_id, v.name AS variant_name, v.image AS variant_image, v.swatch, v.stock,

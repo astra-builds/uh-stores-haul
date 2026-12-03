@@ -90,6 +90,24 @@ async function takeStock(tx: Transaction, items: Pick<OrderItem, "variantId" | "
   }
 }
 
+/**
+ * An order whose stock was released can be revived days later, so it must still match the shelf:
+ * a new order could not buy a hidden item or pay an old price either.
+ */
+async function assertStillOffered(tx: Transaction, items: OrderItem[]) {
+  for (const item of items) {
+    const { rows } = await tx.execute({
+      sql: `SELECT p.price FROM variants v JOIN products p ON p.id = v.product_id
+            WHERE v.id = ? AND v.archived = 0 AND p.active = 1`,
+      args: [item.variantId],
+    });
+    if (!rows[0]) throw new OrderError(`${item.name} is no longer sold. Place a new order without it.`, "lines");
+    if (Number(rows[0].price) !== item.unitPrice) {
+      throw new OrderError(`The price of ${item.name} has changed. Place a new order, or message us.`, "lines");
+    }
+  }
+}
+
 async function returnStock(tx: Transaction, items: Pick<OrderItem, "variantId" | "qty">[]) {
   for (const item of items) {
     await tx.execute({ sql: "UPDATE variants SET stock = stock + ? WHERE id = ?", args: [item.qty, item.variantId] });
@@ -101,13 +119,11 @@ async function readOrder(tx: Transaction, where: "id" | "gateway_tran_id", value
   return rows[0] ? { row: rows[0], order: parseOrder(rows[0]), stockHeld: Boolean(rows[0].stock_held) } : null;
 }
 
+const STALE = "payment_method = 'sslcommerz' AND payment_status = 'awaiting' AND stock_held = 1 AND updated_at < ?";
+const staleBefore = () => new Date(Date.now() - GATEWAY_HOLD_MINUTES * 60_000).toISOString();
+
 async function expireStale(tx: Transaction) {
-  const cutoff = new Date(Date.now() - GATEWAY_HOLD_MINUTES * 60_000).toISOString();
-  const { rows } = await tx.execute({
-    sql: `SELECT * FROM orders WHERE payment_method = 'sslcommerz' AND payment_status = 'awaiting'
-          AND stock_held = 1 AND updated_at < ?`,
-    args: [cutoff],
-  });
+  const { rows } = await tx.execute({ sql: `SELECT * FROM orders WHERE ${STALE}`, args: [staleBefore()] });
   for (const row of rows) {
     const order = parseOrder(row);
     await returnStock(tx, order.items);
@@ -121,7 +137,12 @@ async function expireStale(tx: Transaction) {
   return rows.length;
 }
 
-export const releaseStaleGatewayOrders = () => writeTx(expireStale);
+/** Looks before locking, because shop pages call this on every view. */
+export async function releaseStaleGatewayOrders(): Promise<number> {
+  const client = await db();
+  const { rows } = await client.execute({ sql: `SELECT 1 FROM orders WHERE ${STALE} LIMIT 1`, args: [staleBefore()] });
+  return rows.length ? writeTx(expireStale) : 0;
+}
 
 /**
  * Places an order. Prices, delivery charge and stock all come from the database;
@@ -356,7 +377,10 @@ export async function startGatewayAttempt(id: string): Promise<Order> {
     if (order.status === "cancelled" && row.cancel_reason !== "payment") {
       throw new OrderError("This order was cancelled. Message us if that is a mistake.");
     }
-    if (!stockHeld) await takeStock(tx, order.items);
+    if (!stockHeld) {
+      await assertStillOffered(tx, order.items);
+      await takeStock(tx, order.items);
+    }
     // Hex only: SSLCommerz loses a transaction ID containing "--", which base64url can produce.
     // 30 characters in total, the gateway's limit.
     const tranId = `${order.id}-${randomBytes(10).toString("hex")}`;
@@ -386,6 +410,17 @@ export async function getOrderByTranId(tranId: string): Promise<Order | null> {
   return writeTx(async (tx) => (await findByTranId(tx, tranId))?.order ?? null);
 }
 
+/** A second, different charge for a paid order is money the owner has to send back. */
+async function noteSecondCharge(tx: Transaction, order: Order, reference: string) {
+  const short = reference.slice(0, 80);
+  if (short === order.trxId) return;
+  const seen = await tx.execute({
+    sql: "SELECT 1 FROM order_events WHERE order_id = ? AND kind = 'payment-duplicate' AND detail = ? LIMIT 1",
+    args: [order.id, short],
+  });
+  if (!seen.rows.length) await logEvent(tx, order.id, "payment-duplicate", short);
+}
+
 /**
  * Money may have moved but a person has to look at it. The order is kept (or brought back) with its
  * stock so it shows up for the owner. The same finding reported twice changes nothing, so a replayed
@@ -398,6 +433,7 @@ async function holdForReview(
   reason: string,
 ): Promise<Order> {
   const { order, stockHeld } = found;
+  if (order.paymentStatus === "paid") await noteSecondCharge(tx, order, reference);
   if (order.paymentStatus === "paid" || order.paymentStatus === "refunded") return order;
   const detail = `${reference.slice(0, 80)}: ${reason}`;
   const seen = await tx.execute({
@@ -444,15 +480,7 @@ export async function confirmGatewayPayment(input: { tranId: string; amount: num
     const { order, stockHeld } = found;
     if (order.paymentStatus === "refunded") return order;
     if (order.paymentStatus === "paid") {
-      // A second, different charge for a paid order is money the owner has to send back.
-      const reference = input.reference.slice(0, 80);
-      if (reference !== order.trxId) {
-        const seen = await tx.execute({
-          sql: "SELECT 1 FROM order_events WHERE order_id = ? AND kind = 'payment-duplicate' AND detail = ? LIMIT 1",
-          args: [order.id, reference],
-        });
-        if (!seen.rows.length) await logEvent(tx, order.id, "payment-duplicate", reference);
-      }
+      await noteSecondCharge(tx, order, input.reference);
       return order;
     }
     if (!(Math.abs(input.amount - order.total) <= 0.01)) {

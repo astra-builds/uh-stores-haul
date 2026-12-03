@@ -1,5 +1,6 @@
 import type { Row } from "@libsql/client";
 import { db } from "./db";
+import { releaseStaleGatewayOrders } from "./orders";
 import type { CategoryId, Product, Variant } from "./types";
 
 export function parseProduct(row: Row, variants: Variant[]): Product {
@@ -48,6 +49,15 @@ const ORDER_BY: Record<ProductSort, string> = {
   name: "name COLLATE NOCASE ASC",
 };
 
+/**
+ * Abandoned online orders are also released while people browse. Otherwise the last piece would
+ * look sold out, nobody could order it, and only a new order or the owner would free it.
+ */
+export async function freeAbandonedStock(): Promise<void> {
+  // A page can still be shown if this fails.
+  await releaseStaleGatewayOrders().catch((error) => console.error("[stock] could not release abandoned orders", error));
+}
+
 async function attachVariants(rows: Row[]): Promise<Product[]> {
   if (!rows.length) return [];
   const client = await db();
@@ -84,11 +94,13 @@ export async function listProducts(query: ProductQuery = {}): Promise<Product[]>
     sql += " LIMIT ?";
     args.push(query.limit);
   }
+  await freeAbandonedStock();
   const client = await db();
   return attachVariants((await client.execute({ sql, args })).rows);
 }
 
 export async function getProduct(slug: string, options: { includeHidden?: boolean } = {}): Promise<Product | null> {
+  await freeAbandonedStock();
   const client = await db();
   const { rows } = await client.execute({
     sql: `SELECT * FROM products WHERE slug = ? ${options.includeHidden ? "" : "AND active = 1"}`,

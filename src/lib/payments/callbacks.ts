@@ -10,11 +10,30 @@ export type Callback = { tranId: string; valId: string; status: string };
 
 const MAX_BODY_BYTES = 32_000;
 
+/** Counts the bytes as they arrive: a sender can leave out or misstate the length header. */
+async function readLimited(request: Request): Promise<Buffer<ArrayBuffer> | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    size += part.value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(part.value);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function readCallback(request: Request): Promise<Callback> {
   const empty = { tranId: "", valId: "", status: "" };
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return empty;
   try {
-    const form = await request.formData();
+    const body = await readLimited(request);
+    if (!body) return empty;
+    const type = request.headers.get("content-type") ?? "";
+    const form = await new Response(body, { headers: { "Content-Type": type } }).formData();
     const field = (name: string) => {
       const value = form.get(name);
       return typeof value === "string" ? value.trim().slice(0, 120) : "";
