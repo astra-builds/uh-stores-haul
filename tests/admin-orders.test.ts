@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { csvCell, ordersCsv, toCsv } from "@/lib/admin/csv";
 import { allowedPaymentActions, allowedStatuses, changePayment, changeStatus } from "@/lib/admin/order-actions";
 import { orderPage, ordersNeedingAction, readOrderQuery } from "@/lib/admin/order-queries";
-import { createOrder, getOrder, orderStats, setOrderStatus } from "@/lib/orders";
+import { confirmGatewayPayment, createOrder, getOrder, orderStats, setOrderStatus, startGatewayAttempt } from "@/lib/orders";
 import { saveSettings } from "@/lib/settings";
 import { checkoutSchema, type CheckoutInput } from "@/lib/validation";
 import { useTestStore } from "./admin-helpers";
@@ -66,6 +66,17 @@ describe("order changes", () => {
     expect(allowedPaymentActions(order)).toEqual([]);
     await expect(changeStatus(order.id, "pending", "confirmed")).rejects.toThrow(/not finished paying/);
     await expect(changePayment(order.id, "awaiting", "received")).rejects.toThrow(/not possible/);
+  });
+
+  it("keeps a refund when the gateway repeats its notice", async () => {
+    process.env.SSLCZ_STORE_ID = "testbox";
+    process.env.SSLCZ_STORE_PASSWORD = "qwerty";
+    const order = await startGatewayAttempt((await place({ paymentMethod: "sslcommerz" })).id);
+    const notice = { tranId: order.gatewayTranId!, amount: order.total, reference: "BANK1" };
+    await confirmGatewayPayment(notice);
+    await setOrderStatus(order.id, "cancelled");
+    await changePayment(order.id, "paid", "refunded");
+    expect(await confirmGatewayPayment(notice)).toMatchObject({ paymentStatus: "refunded", status: "cancelled" });
   });
 
   it("can undo cash marked as collected, and counts only money received", async () => {

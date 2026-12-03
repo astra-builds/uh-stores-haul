@@ -381,7 +381,8 @@ export async function confirmGatewayPayment(input: { tranId: string; amount: num
     const found = await findByTranId(tx, input.tranId);
     if (!found) throw new OrderError("No order matches that payment.");
     const { order, stockHeld } = found;
-    if (order.paymentStatus === "paid") return order;
+    // A repeated notice must not undo a refund the owner has already made.
+    if (order.paymentStatus === "paid" || order.paymentStatus === "refunded") return order;
     if (Math.abs(input.amount - order.total) > 0.01) {
       await logEvent(tx, order.id, "payment-mismatch", `Gateway amount ${input.amount}, order total ${order.total}`);
       await tx.execute({ sql: "UPDATE orders SET payment_status = 'review', updated_at = ? WHERE id = ?", args: [now(), order.id] });
