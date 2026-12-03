@@ -19,3 +19,4 @@ data/
 /.directory
 .worktrees/
 .claude/settings.local.json
+.vercel

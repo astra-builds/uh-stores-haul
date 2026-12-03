@@ -39,7 +39,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 | --- | --- |
 | `SITE_URL` | Public address, no trailing slash. Payment redirects use it; a live site offers online payment only when it is an `https://` address. |
 | `DATABASE_URL` | `file:./data/store.db`, or a hosted libSQL address such as `libsql://…turso.io`. |
-| `DATABASE_AUTH_TOKEN` | Token for a hosted database. Empty for a local file. |
+| `DATABASE_AUTH_TOKEN` | Token for a hosted database. Empty for a local file. The names Turso's Vercel integration creates also work. |
 | `ADMIN_PASSWORD` | Dashboard password, at least 10 characters. |
 | `SESSION_SECRET` | Random string, at least 32 characters. |
 | `SSLCZ_STORE_ID`, `SSLCZ_STORE_PASSWORD` | SSLCommerz credentials. Leave both empty to hide online payment. |
