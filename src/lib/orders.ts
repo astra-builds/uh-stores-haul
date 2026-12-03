@@ -273,7 +273,7 @@ export async function orderStats() {
       COALESCE(SUM(status = 'pending' AND payment_status != 'awaiting'), 0) AS to_confirm,
       COALESCE(SUM(payment_status = 'review' AND status != 'cancelled'), 0) AS to_verify,
       COALESCE(SUM(status IN ('confirmed','packed')), 0) AS to_ship,
-      COALESCE(SUM(CASE WHEN status != 'cancelled' AND (payment_status = 'paid' OR status = 'delivered') THEN total END), 0) AS collected,
+      COALESCE(SUM(CASE WHEN status != 'cancelled' AND payment_status = 'paid' THEN total END), 0) AS collected,
       COUNT(*) AS all_orders
     FROM orders`);
   const r = rows[0];
