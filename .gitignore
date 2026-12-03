@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# local data and secrets
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+
+# raw Facebook screenshots: contain customer names, chats and parcel labels
+/products.png
+/products2.png
+/.directory
+.worktrees/
+.claude/settings.local.json
