@@ -69,7 +69,8 @@ export function CartDrawer() {
             <ul className="flex-1 divide-y divide-line overflow-y-auto px-6">
               {lines.map((l) => (
                 <li key={l.variantId} className="flex gap-4 py-5">
-                  <Link href={`/product/${l.slug}`} className="relative aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-md bg-pearl">
+                  {/* The name beside it is the same link, so keyboards and screen readers skip the picture. */}
+                  <Link href={`/product/${l.slug}`} tabIndex={-1} aria-hidden="true" className="relative aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-md bg-pearl">
                     {l.image && <Image src={l.image} alt="" fill sizes="80px" className="object-cover" />}
                   </Link>
                   <div className="min-w-0 flex-1">

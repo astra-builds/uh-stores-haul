@@ -63,6 +63,20 @@ production.
 An online order that is never paid releases its stock after 45 minutes. If a payment notice goes
 missing, open the order in the dashboard and choose **Check with SSLCommerz**.
 
+Things to know when running it:
+
+- Some limits (orders per connection, tracking lookups) are counted in memory. On serverless hosts
+  each instance counts separately and forgets on restart, so treat them as a speed bump and keep an
+  eye out for junk orders. Add bot protection at the host if they appear.
+- Limits go by the last address in `X-Forwarded-For`. Your proxy must set or append that header, and
+  the Node server must not be reachable without the proxy.
+- Placing an order is one database transaction with several steps. With a hosted database, put the
+  site and the database in the same region, near Bangladesh, such as Singapore or Mumbai.
+- Cash on delivery and bKash or Nagad orders hold stock until you cancel them. Cancel the ones you
+  cannot confirm.
+- Test payments leave orders marked as paid. Start the real shop with an empty database, or cancel
+  every test order before launch.
+
 For SSLCommerz, set the IPN address in your merchant panel to
 `https://your-domain/api/payments/sslcommerz/ipn`.
 
