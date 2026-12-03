@@ -145,6 +145,11 @@ describe("online payment", () => {
     expect(await stockOf()).toBe(6);
   });
 
+  it("will not let an unpaid online order be sent out", async () => {
+    const order = await online();
+    await expect(setOrderStatus(order.id, "confirmed")).rejects.toThrow(/not finished/);
+  });
+
   it("does not let a shopper revive an order the owner cancelled", async () => {
     const order = await online();
     await setOrderStatus(order.id, "cancelled");

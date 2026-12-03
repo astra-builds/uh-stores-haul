@@ -273,7 +273,7 @@ export async function orderStats() {
       COALESCE(SUM(status = 'pending' AND payment_status != 'awaiting'), 0) AS to_confirm,
       COALESCE(SUM(payment_status = 'review' AND status != 'cancelled'), 0) AS to_verify,
       COALESCE(SUM(status IN ('confirmed','packed')), 0) AS to_ship,
-      COALESCE(SUM(CASE WHEN status != 'cancelled' AND (payment_status = 'paid' OR status = 'delivered') THEN total END), 0) AS collected,
+      COALESCE(SUM(CASE WHEN status != 'cancelled' AND payment_status = 'paid' THEN total END), 0) AS collected,
       COUNT(*) AS all_orders
     FROM orders`);
   const r = rows[0];
@@ -303,6 +303,10 @@ export async function setOrderStatus(id: string, status: OrderStatus): Promise<O
     if (!found) throw new OrderError("Order not found.");
     const { order, stockHeld } = found;
     if (order.status === status) return order;
+    const unfinished = order.paymentStatus === "awaiting" || order.paymentStatus === "failed";
+    if (order.paymentMethod === "sslcommerz" && unfinished && status !== "cancelled") {
+      throw new OrderError("The online payment for this order is not finished. Wait for it, or cancel the order.");
+    }
     let held = stockHeld;
     if (status === "cancelled" && held) {
       await returnStock(tx, order.items);
@@ -381,7 +385,8 @@ export async function confirmGatewayPayment(input: { tranId: string; amount: num
     const found = await findByTranId(tx, input.tranId);
     if (!found) throw new OrderError("No order matches that payment.");
     const { order, stockHeld } = found;
-    if (order.paymentStatus === "paid") return order;
+    // A repeated notice must not undo a refund the owner has already made.
+    if (order.paymentStatus === "paid" || order.paymentStatus === "refunded") return order;
     if (Math.abs(input.amount - order.total) > 0.01) {
       await logEvent(tx, order.id, "payment-mismatch", `Gateway amount ${input.amount}, order total ${order.total}`);
       await tx.execute({ sql: "UPDATE orders SET payment_status = 'review', updated_at = ? WHERE id = ?", args: [now(), order.id] });
