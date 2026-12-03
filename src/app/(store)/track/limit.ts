@@ -15,11 +15,13 @@ export function createLimiter(options: { max: number; windowMs: number; maxKeys?
 
   return {
     blocked: (key: string) => recent(key).length >= max,
-    record(key: string) {
+    /** How many more hits fit in the window. */
+    room: (key: string) => max - recent(key).length,
+    record(key: string, times = 1) {
       const kept = recent(key);
       // Bounded memory: the oldest keys are forgotten first.
       if (!hits.has(key) && hits.size >= maxKeys) hits.delete(hits.keys().next().value!);
-      hits.set(key, [...kept, now()].slice(-max));
+      hits.set(key, [...kept, ...Array<number>(times).fill(now())].slice(-max));
     },
   };
 }

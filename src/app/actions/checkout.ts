@@ -1,8 +1,11 @@
 "use server";
 
+import { headers } from "next/headers";
+import { createLimiter } from "@/app/(store)/track/limit";
 import type { CartLine } from "@/components/cart/cart-store";
 import type { CheckoutErrors, CheckoutField, PlaceOrderResult } from "@/components/checkout/fields";
 import { quoteCart } from "@/app/actions/quote";
+import { clientAddress } from "@/lib/client-address";
 import { deliveryFee } from "@/lib/delivery";
 import { formatBDT } from "@/lib/money";
 import { OrderError, createOrder } from "@/lib/orders";
@@ -11,6 +14,27 @@ import { getSettings } from "@/lib/settings";
 import { checkoutSchema, type CheckoutData } from "@/lib/validation";
 
 const FIX_FIELDS = "Check the highlighted fields, then place the order again.";
+
+/**
+ * An unpaid order holds stock, and a script can invent any phone number, so one connection is limited
+ * too. Generous, because mobile networks put many people behind one address.
+ */
+const HOUR = 60 * 60_000;
+const ordersByAddress = createLimiter({ max: 12, windowMs: HOUR });
+const piecesByAddress = createLimiter({ max: 120, windowMs: HOUR });
+const TOO_MANY = "Too many orders have come from this connection in the last hour. Try again later, or message us to place it.";
+
+/** Counts this order against the visitor's connection, or says there is no room left for it. */
+async function takeOrderAllowance(data: CheckoutData): Promise<boolean> {
+  // `headers()` throws where there is no request, for example in tests of this action.
+  const address = await (async () => clientAddress(await headers()))().catch(() => null);
+  if (!address) return true;
+  const pieces = data.lines.reduce((sum, l) => sum + l.qty, 0);
+  if (ordersByAddress.room(address) < 1 || piecesByAddress.room(address) < pieces) return false;
+  ordersByAddress.record(address);
+  piecesByAddress.record(address, pieces);
+  return true;
+}
 
 function readErrors(input: Record<string, unknown>) {
   const parsed = checkoutSchema.safeParse(input);
@@ -58,6 +82,8 @@ export async function placeOrder(input: unknown, shownTotal: number): Promise<Pl
         message: `The total is now ${formatBDT(changed.total)} because a price or delivery charge changed. Check the summary, then place the order again.${paidAhead ? " If you already sent money, message us with your transaction ID." : ""}`,
       };
     }
+
+    if (!(await takeOrderAllowance(data))) return { ok: false, errors: {}, message: TOO_MANY };
 
     const order = await createOrder(data);
     const result = { ok: true as const, orderPath: `/order/${order.id}?t=${encodeURIComponent(order.accessToken)}` };

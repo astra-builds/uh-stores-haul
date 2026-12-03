@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { clientAddress } from "../client-address";
 import {
   SESSION_COOKIE, SESSION_SECONDS, adminConfig, createSessionToken, passwordMatches, readSessionToken, type Session,
 } from "./auth";
@@ -28,11 +29,7 @@ const cookieOptions = () => ({
   path: "/",
 });
 
-async function clientKey(): Promise<string> {
-  const list = await headers();
-  const forwarded = list.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return (forwarded || list.get("x-real-ip") || "unknown").slice(0, 64);
-}
+const clientKey = async () => clientAddress(await headers()) ?? "unknown";
 
 /** Returns a message to show when sign-in is refused, or null once the session cookie is set. */
 export async function signIn(password: string): Promise<string | null> {
