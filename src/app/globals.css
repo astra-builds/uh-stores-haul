@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/*
+ * Porcelain shop floor, mulberry velvet (the cloth the bracelets are photographed on),
+ * and the thick-to-thin gold of the logo. See CLAUDE.md before adding colours.
+ */
+@theme {
+  --color-porcelain: #fbfaf8;
+  --color-pearl: #f1ede7;
+  --color-velvet: #2a0b18;
+  --color-velvet-soft: #45162b;
+  --color-bronze: #6b4826;
+  --color-gold: #a97e45;
+  --color-champagne: #ecd6a8;
+  --color-ink: #2a1d15;
+  --color-muted: #716255;
+  --color-line: #e4dbcd;
+  --color-hibiscus: #a9244b;
+
+  --font-display: var(--font-bodoni), "Bodoni Moda", Didot, serif;
+  --font-body: var(--font-anek), "Anek Bangla", system-ui, sans-serif;
+
+  --ease-silk: cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+@layer base {
+  html { background: var(--color-porcelain); scroll-padding-top: 6rem; }
+  body {
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.05; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-champagne); color: var(--color-velvet); }
+  :focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+  button, [role="button"], summary, label[for] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  .shell { width: 100%; max-width: 86rem; margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 3.5rem); }
+
+  /* Type scale */
+  .t-hero { font-size: clamp(3.2rem, 10vw, 8.75rem); line-height: 0.94; letter-spacing: -0.022em; }
+  .t-1 { font-size: clamp(2.5rem, 5.6vw, 4.75rem); letter-spacing: -0.015em; }
+  .t-2 { font-size: clamp(1.9rem, 3.4vw, 2.9rem); letter-spacing: -0.008em; }
+  .t-3 { font-size: 1.45rem; line-height: 1.2; }
+  .t-lead { font-size: clamp(1.1rem, 1.5vw, 1.3rem); line-height: 1.55; max-width: 36rem; }
+
+  .foil {
+    background: linear-gradient(104deg, #7a5530 0%, #b98b4e 28%, #f3dcae 47%, #b98b4e 64%, #6b4826 100%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+    min-height: 3.25rem; padding: 0.7rem 1.85rem; border-radius: 999px; border: 1px solid transparent;
+    font-weight: 500; font-size: 1.02rem; line-height: 1.2; text-align: center;
+    transition: background-color 0.35s var(--ease-silk), color 0.35s var(--ease-silk), border-color 0.35s var(--ease-silk), background-position 0.7s var(--ease-silk);
+  }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+  .btn-primary { background: var(--color-velvet); color: var(--color-champagne); }
+  .btn-primary:hover { background: var(--color-velvet-soft); }
+  .btn-gold {
+    color: var(--color-velvet);
+    background: linear-gradient(104deg, #c69a5e, #f1daab 35%, #d9b57a 55%, #f4e2bb 75%, #c69a5e) 0 0 / 220% 100%;
+  }
+  .btn-gold:hover { background-position: 100% 0; }
+  .btn-line { border-color: color-mix(in srgb, currentColor 32%, transparent); }
+  .btn-line:hover { border-color: currentColor; }
+  .btn-sm { min-height: 2.5rem; padding: 0.4rem 1.1rem; font-size: 0.95rem; }
+
+  .link { text-decoration: underline; text-decoration-color: var(--color-gold); text-underline-offset: 0.28em; text-decoration-thickness: 1px; }
+  .link:hover { text-decoration-thickness: 2px; }
+
+  .field { display: grid; gap: 0.4rem; }
+  .label { font-weight: 500; font-size: 0.98rem; }
+  .input {
+    width: 100%; min-height: 3.25rem; padding: 0.7rem 1rem; background: #fff; color: var(--color-ink);
+    border: 1px solid var(--color-line); border-radius: 8px; font-size: 1.05rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input:focus { outline: none; border-color: var(--color-gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-gold) 22%, transparent); }
+  .input[aria-invalid="true"] { border-color: var(--color-hibiscus); }
+  textarea.input { min-height: 6.5rem; resize: vertical; }
+  .hint { color: var(--color-muted); font-size: 0.92rem; }
+  .error-text { color: var(--color-hibiscus); font-size: 0.95rem; font-weight: 500; }
+  .panel { background: #fff; border: 1px solid var(--color-line); border-radius: 12px; }
+
+  /* Compartments divided by fine gold lines, like the jewellery box the shop sells. */
+  .tray { display: grid; gap: 6px; padding: 6px; background: linear-gradient(135deg, #d7b57b, #f2e0b8 40%, #b98f55 75%, #e6cd9b); border-radius: 18px; }
+  .tray > * { border-radius: 12px; overflow: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+@layer components {
+  .site-header {
+    position: fixed; inset: 0 0 auto; z-index: 40; color: var(--color-ink);
+    background: color-mix(in srgb, var(--color-porcelain) 88%, transparent);
+    border-bottom: 1px solid transparent; backdrop-filter: blur(14px);
+    transition: background-color 0.5s var(--ease-silk), color 0.5s var(--ease-silk), border-color 0.5s var(--ease-silk), opacity 0.6s;
+  }
+  .site-header[data-scrolled] { border-bottom-color: var(--color-line); }
+  /* While the velvet entrance fills the screen, the header floats on it in champagne. */
+  html[data-stage="velvet"] .site-header { background: transparent; color: var(--color-champagne); border-bottom-color: transparent; backdrop-filter: none; }
+  html[data-stage="intro"] .site-header { opacity: 0; pointer-events: none; }
+  .site-nav-link { position: relative; padding-block: 0.4rem; font-size: 1.02rem; }
+  .site-nav-link::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform 0.4s var(--ease-silk); }
+  .site-nav-link:hover::after { transform: scaleX(1); }
+  .site-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; }
+  .site-icon:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+}
+
+@layer components {
+  .bag-drawer {
+    margin: 0 0 0 auto; width: min(27rem, 100%); max-width: none; height: 100dvh; max-height: none;
+    background: var(--color-porcelain); color: var(--color-ink); translate: 100% 0;
+    transition: translate 0.5s var(--ease-silk), overlay 0.5s allow-discrete, display 0.5s allow-discrete;
+  }
+  .bag-drawer[open] { translate: 0 0; }
+  .bag-drawer::backdrop { background: rgb(42 11 24 / 0); transition: background-color 0.5s, overlay 0.5s allow-discrete, display 0.5s allow-discrete; }
+  .bag-drawer[open]::backdrop { background: rgb(42 11 24 / 0.55); }
+  @starting-style {
+    .bag-drawer[open] { translate: 100% 0; }
+    .bag-drawer[open]::backdrop { background: rgb(42 11 24 / 0); }
+  }
+}
