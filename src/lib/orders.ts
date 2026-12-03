@@ -15,11 +15,14 @@ const MAX_OPEN_ORDERS_PER_PHONE_PER_HOUR = 5;
 /**
  * Sandbox payments cost the shopper nothing yet mark orders paid, so a production build offers
  * online payment only with live credentials, unless a test deployment opts in explicitly.
+ * It also needs a public SITE_URL, or the gateway would send shoppers back to localhost.
  */
 export function gatewayConfigured(): boolean {
   if (!process.env.SSLCZ_STORE_ID || !process.env.SSLCZ_STORE_PASSWORD) return false;
-  if (process.env.NODE_ENV !== "production" || process.env.SSLCZ_LIVE === "true") return true;
-  return process.env.SSLCZ_ALLOW_SANDBOX === "true";
+  if (process.env.NODE_ENV !== "production") return true;
+  const site = process.env.SITE_URL ?? "";
+  if (process.env.SSLCZ_LIVE === "true") return site.startsWith("https://") && !site.includes("localhost");
+  return process.env.SSLCZ_ALLOW_SANDBOX === "true" && site !== "";
 }
 
 export function availablePaymentMethods(settings: StoreSettings): PaymentMethod[] {
@@ -164,6 +167,14 @@ export async function createOrder(data: CheckoutData): Promise<Order> {
     if (repeat.rows[0]) {
       const existing = parseOrder(repeat.rows[0]);
       if (existing.phone !== data.phone) throw new OrderError("Refresh the page and place the order again.");
+      const sameBag =
+        existing.items.length === quantities.size && existing.items.every((i) => quantities.get(i.variantId) === i.qty);
+      if (!sameBag || existing.paymentMethod !== data.paymentMethod || existing.zone !== data.zone) {
+        // The first press got through but its answer was lost, and the order has been edited since.
+        throw new OrderError(
+          `Your earlier order ${existing.id} already went through, without these changes. Check it under Track order, or refresh this page to place another.`,
+        );
+      }
       return existing;
     }
 

@@ -37,7 +37,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 | Variable | What it is |
 | --- | --- |
-| `SITE_URL` | Public address, no trailing slash. Payment redirects use it, so it must be right. |
+| `SITE_URL` | Public address, no trailing slash. Payment redirects use it; a live site offers online payment only when it is an `https://` address. |
 | `DATABASE_URL` | `file:./data/store.db`, or a hosted libSQL address such as `libsql://…turso.io`. |
 | `DATABASE_AUTH_TOKEN` | Token for a hosted database. Empty for a local file. |
 | `ADMIN_PASSWORD` | Dashboard password, at least 10 characters. |

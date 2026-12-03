@@ -20,7 +20,12 @@ export function Gate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    // Held for the life of the effect: React empties refs before cleanup runs, and a frame can land in between.
     const gate = section.current!;
+    const canvasEl = canvas.current!;
+    const heroEl = hero.current!;
+    const middleEl = middle.current!;
+    const portalEl = portal.current!;
     if (!root.dataset.motion) {
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       root.dataset.motion = calm || !window.WebGL2RenderingContext ? "static" : "full";
@@ -39,15 +44,15 @@ export function Gate({ children }: { children: React.ReactNode }) {
     // Without motion the header only needs to know whether the velvet is still behind it.
     const onStaticScroll = () => {
       if (root.dataset.motion === "full") return;
-      setStage(hero.current!.getBoundingClientRect().bottom > 76 ? "velvet" : null);
+      setStage(heroEl.getBoundingClientRect().bottom > 76 ? "velvet" : null);
     };
     window.addEventListener("scroll", onStaticScroll, { passive: true });
     onStaticScroll();
 
     const fallBack = () => {
       root.dataset.motion = "static";
-      portal.current!.removeAttribute("style");
-      portal.current!.inert = false;
+      portalEl.removeAttribute("style");
+      portalEl.inert = false;
       onStaticScroll();
     };
 
@@ -55,7 +60,7 @@ export function Gate({ children }: { children: React.ReactNode }) {
       import("./rings-scene")
         .then(({ createRingsScene, ringsRamp: ramp }) => {
           if (disposed) return;
-          const el = canvas.current!;
+          const el = canvasEl;
           const scene = createRingsScene(el);
           let visible = true;
           let started = 0;
@@ -91,16 +96,16 @@ export function Gate({ children }: { children: React.ReactNode }) {
             const h = el.clientHeight;
 
             const leaving = ramp(0.03, 0.17, p);
-            const h1 = hero.current!;
+            const h1 = heroEl;
             h1.style.opacity = String(1 - leaving);
             h1.style.transform = `translate3d(0, ${leaving * -60}px, 0)`;
             h1.style.visibility = leaving >= 1 ? "hidden" : "visible";
 
-            const mid = middle.current!;
+            const mid = middleEl;
             mid.style.opacity = String(ramp(0.22, 0.32, p) * (1 - ramp(0.41, 0.47, p)));
             mid.style.scale = String(0.92 + ramp(0.22, 0.47, p) * 0.14);
 
-            const door = portal.current!;
+            const door = portalEl;
             const full = Math.hypot(Math.max(frame.x, w - frame.x), Math.max(frame.y, h - frame.y)) + 4;
             const radius = p > 0.815 ? full : Math.min(full, frame.radius);
             door.style.opacity = String(ramp(0.43, 0.53, p));

@@ -105,21 +105,37 @@ describe("placing orders", () => {
   });
 });
 
-describe("sandbox safety", () => {
-  it("hides test-mode payment in production unless a test site opts in", () => {
-    const env = process.env as Record<string, string | undefined>;
-    const before = env.NODE_ENV;
-    env.NODE_ENV = "production";
-    env.SSLCZ_LIVE = "false";
-    delete env.SSLCZ_ALLOW_SANDBOX;
-    expect(gatewayConfigured()).toBe(false);
-    env.SSLCZ_ALLOW_SANDBOX = "true";
-    expect(gatewayConfigured()).toBe(true);
-    delete env.SSLCZ_ALLOW_SANDBOX;
-    env.SSLCZ_LIVE = "true";
-    expect(gatewayConfigured()).toBe(true);
-    env.SSLCZ_LIVE = "false";
-    env.NODE_ENV = before;
+describe("online payment safety in production", () => {
+  const env = process.env as Record<string, string | undefined>;
+  const saved = { ...env };
+  afterEach(() => {
+    for (const key of ["NODE_ENV", "SITE_URL", "SSLCZ_LIVE", "SSLCZ_ALLOW_SANDBOX"]) {
+      if (saved[key] === undefined) delete env[key];
+      else env[key] = saved[key];
+    }
+  });
+  const offered = (vars: Record<string, string>) => {
+    Object.assign(env, { NODE_ENV: "production", SITE_URL: "", SSLCZ_LIVE: "false", SSLCZ_ALLOW_SANDBOX: "false" }, vars);
+    return gatewayConfigured();
+  };
+
+  it("hides test mode unless a test site opts in", () => {
+    expect(offered({ SITE_URL: "https://shop.example" })).toBe(false);
+    expect(offered({ SITE_URL: "https://shop.example", SSLCZ_ALLOW_SANDBOX: "true" })).toBe(true);
+  });
+
+  it("needs a public https address when live", () => {
+    expect(offered({ SSLCZ_LIVE: "true" })).toBe(false);
+    expect(offered({ SSLCZ_LIVE: "true", SITE_URL: "http://localhost:3000" })).toBe(false);
+    expect(offered({ SSLCZ_LIVE: "true", SITE_URL: "https://shop.example" })).toBe(true);
+  });
+});
+
+describe("a changed retry", () => {
+  it("says the first order went through instead of silently dropping the changes", async () => {
+    const data = input();
+    const first = await createOrder(data);
+    await expect(createOrder({ ...data, lines: [{ variantId: BAG, qty: 3 }] })).rejects.toThrow(first.id);
   });
 });
 
