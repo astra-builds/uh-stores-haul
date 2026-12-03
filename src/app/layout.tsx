@@ -3,7 +3,7 @@ import { Anek_Bangla, Bodoni_Moda } from "next/font/google";
 import { SITE, siteUrl } from "@/lib/site";
 import "./globals.css";
 
-const bodoni = Bodoni_Moda({ subsets: ["latin"], axes: ["opsz"], style: ["normal", "italic"], variable: "--font-bodoni", display: "swap" });
+const bodoni = Bodoni_Moda({ subsets: ["latin"], axes: ["opsz"], variable: "--font-bodoni", display: "swap" });
 // Anek is drawn for Bangla and Latin together, so ৳ and Bangla names sit correctly beside English.
 const anek = Anek_Bangla({ subsets: ["latin", "bengali"], variable: "--font-anek", display: "swap" });
 

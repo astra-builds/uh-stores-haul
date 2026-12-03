@@ -7,7 +7,7 @@ import { db, resetDbForTests } from "@/lib/db";
 import { formatBDT } from "@/lib/money";
 import {
   GATEWAY_HOLD_MINUTES, OrderError, confirmGatewayPayment, createOrder, failGatewayPayment, findOrderForTracking,
-  getOrderByToken, releaseStaleGatewayOrders, setOrderStatus, startGatewayAttempt,
+  gatewayConfigured, getOrderByToken, releaseStaleGatewayOrders, setOrderStatus, startGatewayAttempt,
 } from "@/lib/orders";
 import { saveSettings } from "@/lib/settings";
 import { checkoutSchema, normalisePhone, type CheckoutInput } from "@/lib/validation";
@@ -105,6 +105,40 @@ describe("placing orders", () => {
   });
 });
 
+describe("online payment safety in production", () => {
+  const env = process.env as Record<string, string | undefined>;
+  const saved = { ...env };
+  afterEach(() => {
+    for (const key of ["NODE_ENV", "SITE_URL", "SSLCZ_LIVE", "SSLCZ_ALLOW_SANDBOX"]) {
+      if (saved[key] === undefined) delete env[key];
+      else env[key] = saved[key];
+    }
+  });
+  const offered = (vars: Record<string, string>) => {
+    Object.assign(env, { NODE_ENV: "production", SITE_URL: "", SSLCZ_LIVE: "false", SSLCZ_ALLOW_SANDBOX: "false" }, vars);
+    return gatewayConfigured();
+  };
+
+  it("hides test mode unless a test site opts in", () => {
+    expect(offered({ SITE_URL: "https://shop.example" })).toBe(false);
+    expect(offered({ SITE_URL: "https://shop.example", SSLCZ_ALLOW_SANDBOX: "true" })).toBe(true);
+  });
+
+  it("needs a public https address when live", () => {
+    expect(offered({ SSLCZ_LIVE: "true" })).toBe(false);
+    expect(offered({ SSLCZ_LIVE: "true", SITE_URL: "http://localhost:3000" })).toBe(false);
+    expect(offered({ SSLCZ_LIVE: "true", SITE_URL: "https://shop.example" })).toBe(true);
+  });
+});
+
+describe("a changed retry", () => {
+  it("says the first order went through instead of silently dropping the changes", async () => {
+    const data = input();
+    const first = await createOrder(data);
+    await expect(createOrder({ ...data, lines: [{ variantId: BAG, qty: 3 }] })).rejects.toThrow(first.id);
+  });
+});
+
 describe("online payment", () => {
   const online = async () => startGatewayAttempt((await createOrder(input({ paymentMethod: "sslcommerz" }))).id);
 
@@ -143,6 +177,11 @@ describe("online payment", () => {
     const paid = await confirmGatewayPayment({ tranId: order.gatewayTranId!, amount: order.total, reference: "late" });
     expect(paid.status).toBe("pending");
     expect(await stockOf()).toBe(6);
+  });
+
+  it("will not let an unpaid online order be sent out", async () => {
+    const order = await online();
+    await expect(setOrderStatus(order.id, "confirmed")).rejects.toThrow(/not finished/);
   });
 
   it("does not let a shopper revive an order the owner cancelled", async () => {

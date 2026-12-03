@@ -12,8 +12,17 @@ import type { CheckoutData } from "./validation";
 export const GATEWAY_HOLD_MINUTES = 45;
 const MAX_OPEN_ORDERS_PER_PHONE_PER_HOUR = 5;
 
+/**
+ * Sandbox payments cost the shopper nothing yet mark orders paid, so a production build offers
+ * online payment only with live credentials, unless a test deployment opts in explicitly.
+ * It also needs a public SITE_URL, or the gateway would send shoppers back to localhost.
+ */
 export function gatewayConfigured(): boolean {
-  return Boolean(process.env.SSLCZ_STORE_ID && process.env.SSLCZ_STORE_PASSWORD);
+  if (!process.env.SSLCZ_STORE_ID || !process.env.SSLCZ_STORE_PASSWORD) return false;
+  if (process.env.NODE_ENV !== "production") return true;
+  const site = process.env.SITE_URL ?? "";
+  if (process.env.SSLCZ_LIVE === "true") return site.startsWith("https://") && !site.includes("localhost");
+  return process.env.SSLCZ_ALLOW_SANDBOX === "true" && site !== "";
 }
 
 export function availablePaymentMethods(settings: StoreSettings): PaymentMethod[] {
@@ -84,6 +93,24 @@ async function takeStock(tx: Transaction, items: Pick<OrderItem, "variantId" | "
   }
 }
 
+/**
+ * An order whose stock was released can be revived days later, so it must still match the shelf:
+ * a new order could not buy a hidden item or pay an old price either.
+ */
+async function assertStillOffered(tx: Transaction, items: OrderItem[]) {
+  for (const item of items) {
+    const { rows } = await tx.execute({
+      sql: `SELECT p.price FROM variants v JOIN products p ON p.id = v.product_id
+            WHERE v.id = ? AND v.archived = 0 AND p.active = 1`,
+      args: [item.variantId],
+    });
+    if (!rows[0]) throw new OrderError(`${item.name} is no longer sold. Place a new order without it.`, "lines");
+    if (Number(rows[0].price) !== item.unitPrice) {
+      throw new OrderError(`The price of ${item.name} has changed. Place a new order, or message us.`, "lines");
+    }
+  }
+}
+
 async function returnStock(tx: Transaction, items: Pick<OrderItem, "variantId" | "qty">[]) {
   for (const item of items) {
     await tx.execute({ sql: "UPDATE variants SET stock = stock + ? WHERE id = ?", args: [item.qty, item.variantId] });
@@ -95,13 +122,11 @@ async function readOrder(tx: Transaction, where: "id" | "gateway_tran_id", value
   return rows[0] ? { row: rows[0], order: parseOrder(rows[0]), stockHeld: Boolean(rows[0].stock_held) } : null;
 }
 
+const STALE = "payment_method = 'sslcommerz' AND payment_status = 'awaiting' AND stock_held = 1 AND updated_at < ?";
+const staleBefore = () => new Date(Date.now() - GATEWAY_HOLD_MINUTES * 60_000).toISOString();
+
 async function expireStale(tx: Transaction) {
-  const cutoff = new Date(Date.now() - GATEWAY_HOLD_MINUTES * 60_000).toISOString();
-  const { rows } = await tx.execute({
-    sql: `SELECT * FROM orders WHERE payment_method = 'sslcommerz' AND payment_status = 'awaiting'
-          AND stock_held = 1 AND updated_at < ?`,
-    args: [cutoff],
-  });
+  const { rows } = await tx.execute({ sql: `SELECT * FROM orders WHERE ${STALE}`, args: [staleBefore()] });
   for (const row of rows) {
     const order = parseOrder(row);
     await returnStock(tx, order.items);
@@ -115,7 +140,12 @@ async function expireStale(tx: Transaction) {
   return rows.length;
 }
 
-export const releaseStaleGatewayOrders = () => writeTx(expireStale);
+/** Looks before locking, because shop pages call this on every view. */
+export async function releaseStaleGatewayOrders(): Promise<number> {
+  const client = await db();
+  const { rows } = await client.execute({ sql: `SELECT 1 FROM orders WHERE ${STALE} LIMIT 1`, args: [staleBefore()] });
+  return rows.length ? writeTx(expireStale) : 0;
+}
 
 /**
  * Places an order. Prices, delivery charge and stock all come from the database;
@@ -137,6 +167,14 @@ export async function createOrder(data: CheckoutData): Promise<Order> {
     if (repeat.rows[0]) {
       const existing = parseOrder(repeat.rows[0]);
       if (existing.phone !== data.phone) throw new OrderError("Refresh the page and place the order again.");
+      const sameBag =
+        existing.items.length === quantities.size && existing.items.every((i) => quantities.get(i.variantId) === i.qty);
+      if (!sameBag || existing.paymentMethod !== data.paymentMethod || existing.zone !== data.zone) {
+        // The first press got through but its answer was lost, and the order has been edited since.
+        throw new OrderError(
+          `Your earlier order ${existing.id} already went through, without these changes. Check it under Track order, or refresh this page to place another.`,
+        );
+      }
       return existing;
     }
 
@@ -273,7 +311,7 @@ export async function orderStats() {
       COALESCE(SUM(status = 'pending' AND payment_status != 'awaiting'), 0) AS to_confirm,
       COALESCE(SUM(payment_status = 'review' AND status != 'cancelled'), 0) AS to_verify,
       COALESCE(SUM(status IN ('confirmed','packed')), 0) AS to_ship,
-      COALESCE(SUM(CASE WHEN status != 'cancelled' AND (payment_status = 'paid' OR status = 'delivered') THEN total END), 0) AS collected,
+      COALESCE(SUM(CASE WHEN status != 'cancelled' AND payment_status = 'paid' THEN total END), 0) AS collected,
       COUNT(*) AS all_orders
     FROM orders`);
   const r = rows[0];
@@ -303,6 +341,10 @@ export async function setOrderStatus(id: string, status: OrderStatus): Promise<O
     if (!found) throw new OrderError("Order not found.");
     const { order, stockHeld } = found;
     if (order.status === status) return order;
+    const unfinished = order.paymentStatus === "awaiting" || order.paymentStatus === "failed";
+    if (order.paymentMethod === "sslcommerz" && unfinished && status !== "cancelled") {
+      throw new OrderError("The online payment for this order is not finished. Wait for it, or cancel the order.");
+    }
     let held = stockHeld;
     if (status === "cancelled" && held) {
       await returnStock(tx, order.items);
@@ -342,13 +384,20 @@ export async function startGatewayAttempt(id: string): Promise<Order> {
     const { order, stockHeld, row } = found;
     if (order.paymentMethod !== "sslcommerz") throw new OrderError("This order does not use online payment.");
     if (order.paymentStatus === "paid" || order.paymentStatus === "refunded") throw new OrderError("This order is already paid.");
+    if (order.paymentStatus === "review") throw new OrderError("We are checking a payment for this order. Message us before paying again.");
     if (order.status === "cancelled" && row.cancel_reason !== "payment") {
       throw new OrderError("This order was cancelled. Message us if that is a mistake.");
     }
-    if (!stockHeld) await takeStock(tx, order.items);
-    const tranId = `${order.id}-${token(12)}`;
+    if (!stockHeld) {
+      await assertStillOffered(tx, order.items);
+      await takeStock(tx, order.items);
+    }
+    // Hex only: SSLCommerz loses a transaction ID containing "--", which base64url can produce.
+    // 30 characters in total, the gateway's limit.
+    const tranId = `${order.id}-${randomBytes(10).toString("hex")}`;
     await tx.execute({
-      sql: `UPDATE orders SET gateway_tran_id = ?, payment_status = 'awaiting', status = 'pending', cancel_reason = NULL,
+      sql: `UPDATE orders SET gateway_tran_id = ?, payment_status = 'awaiting',
+            status = CASE WHEN status = 'cancelled' THEN 'pending' ELSE status END, cancel_reason = NULL,
             stock_held = 1, updated_at = ? WHERE id = ?`,
       args: [tranId, now(), id],
     });
@@ -372,6 +421,65 @@ export async function getOrderByTranId(tranId: string): Promise<Order | null> {
   return writeTx(async (tx) => (await findByTranId(tx, tranId))?.order ?? null);
 }
 
+/** A second, different charge for a paid order is money the owner has to send back. */
+async function noteSecondCharge(tx: Transaction, order: Order, reference: string) {
+  const short = reference.slice(0, 80);
+  if (short === order.trxId) return;
+  const seen = await tx.execute({
+    sql: "SELECT 1 FROM order_events WHERE order_id = ? AND kind = 'payment-duplicate' AND detail = ? LIMIT 1",
+    args: [order.id, short],
+  });
+  if (!seen.rows.length) await logEvent(tx, order.id, "payment-duplicate", short);
+}
+
+/**
+ * Money may have moved but a person has to look at it. The order is kept (or brought back) with its
+ * stock so it shows up for the owner. The same finding reported twice changes nothing, so a replayed
+ * callback cannot undo the owner's decision.
+ */
+async function holdForReview(
+  tx: Transaction,
+  found: NonNullable<Awaited<ReturnType<typeof readOrder>>>,
+  reference: string,
+  reason: string,
+): Promise<Order> {
+  const { order, stockHeld } = found;
+  if (order.paymentStatus === "paid") await noteSecondCharge(tx, order, reference);
+  if (order.paymentStatus === "paid" || order.paymentStatus === "refunded") return order;
+  const detail = `${reference.slice(0, 80)}: ${reason}`;
+  const seen = await tx.execute({
+    sql: "SELECT 1 FROM order_events WHERE order_id = ? AND kind = 'payment:review' AND detail = ? LIMIT 1",
+    args: [order.id, detail],
+  });
+  if (seen.rows.length) return order;
+  let held = stockHeld;
+  if (!held) {
+    try {
+      await takeStock(tx, order.items);
+      held = true;
+    } catch (error) {
+      if (!(error instanceof OrderError)) throw error;
+      await logEvent(tx, order.id, "stock-short", error.message);
+    }
+  }
+  await tx.execute({
+    sql: `UPDATE orders SET payment_status = 'review', status = CASE WHEN status = 'cancelled' THEN 'pending' ELSE status END,
+          cancel_reason = NULL, stock_held = ?, trx_id = ?, updated_at = ? WHERE id = ?`,
+    args: [held ? 1 : 0, reference.slice(0, 80), now(), order.id],
+  });
+  await logEvent(tx, order.id, "payment:review", detail);
+  return (await readOrder(tx, "id", order.id))!.order;
+}
+
+/** For a validated payment the gateway marks as risky. Call only after server-side validation. */
+export async function holdGatewayPayment(input: { tranId: string; reference: string; reason: string }): Promise<Order> {
+  return writeTx(async (tx) => {
+    const found = await findByTranId(tx, input.tranId);
+    if (!found) throw new OrderError("No order matches that payment.");
+    return holdForReview(tx, found, input.reference, input.reason);
+  });
+}
+
 /**
  * Records money the gateway has confirmed. Call only after server-side validation with the gateway.
  * Safe to call repeatedly (browser redirect and IPN both arrive).
@@ -381,11 +489,13 @@ export async function confirmGatewayPayment(input: { tranId: string; amount: num
     const found = await findByTranId(tx, input.tranId);
     if (!found) throw new OrderError("No order matches that payment.");
     const { order, stockHeld } = found;
-    if (order.paymentStatus === "paid") return order;
-    if (Math.abs(input.amount - order.total) > 0.01) {
-      await logEvent(tx, order.id, "payment-mismatch", `Gateway amount ${input.amount}, order total ${order.total}`);
-      await tx.execute({ sql: "UPDATE orders SET payment_status = 'review', updated_at = ? WHERE id = ?", args: [now(), order.id] });
-      return (await readOrder(tx, "id", order.id))!.order;
+    if (order.paymentStatus === "refunded") return order;
+    if (order.paymentStatus === "paid") {
+      await noteSecondCharge(tx, order, input.reference);
+      return order;
+    }
+    if (!(Math.abs(input.amount - order.total) <= 0.01)) {
+      return holdForReview(tx, found, input.reference, `Gateway amount ${input.amount}, order total ${order.total}`);
     }
     let held = stockHeld;
     if (!held) {
@@ -414,7 +524,8 @@ export async function failGatewayPayment(tranId: string, reason: string): Promis
     const found = await readOrder(tx, "gateway_tran_id", tranId);
     if (!found) return null;
     const { order, stockHeld } = found;
-    if (order.paymentStatus !== "awaiting") return order;
+    // An order the owner already cancelled keeps that reason, so a callback cannot make it payable again.
+    if (order.paymentStatus !== "awaiting" || order.status === "cancelled") return order;
     if (stockHeld) await returnStock(tx, order.items);
     await tx.execute({
       sql: `UPDATE orders SET payment_status = 'failed', status = 'cancelled', cancel_reason = 'payment',

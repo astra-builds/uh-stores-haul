@@ -60,7 +60,7 @@ export function Header() {
         </div>
         <nav aria-label="Menu" className="shell grid gap-2 pt-8">
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} onClick={() => menu.current?.close()} className="font-display border-b border-champagne/15 py-4 text-3xl">{l.label}</Link>
+            <Link key={l.href} href={l.href} onClick={() => menu.current?.close()} className="serif-small border-b border-champagne/15 py-4 text-3xl">{l.label}</Link>
           ))}
         </nav>
       </dialog>
