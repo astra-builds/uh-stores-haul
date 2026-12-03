@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Settings" };
 const GATEWAY = {
   off: {
     title: "Online payment is off",
-    body: "To take cards and online banking, open an SSLCommerz merchant account. Whoever looks after your website then adds the store ID and password to the hosting settings.",
+    body: "To take cards and online banking, open an SSLCommerz merchant account. Whoever looks after your website then adds the live store ID and password to the hosting settings and switches live mode on.",
     tone: undefined,
   },
   sandbox: {

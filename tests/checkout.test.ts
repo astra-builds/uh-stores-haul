@@ -9,7 +9,7 @@ import { canPayOnline, cancelledByShop, timeline } from "@/components/checkout/o
 import { normaliseOrderId } from "@/components/checkout/track-view";
 import { getProduct } from "@/lib/catalog";
 import { resetDbForTests } from "@/lib/db";
-import { createOrder, failGatewayPayment, getOrder, listOrders, orderEvents, setOrderStatus, startGatewayAttempt } from "@/lib/orders";
+import { confirmGatewayPayment, createOrder, failGatewayPayment, getOrder, listOrders, orderEvents, setOrderStatus, startGatewayAttempt } from "@/lib/orders";
 import { saveSettings } from "@/lib/settings";
 import { checkoutSchema } from "@/lib/validation";
 
@@ -112,6 +112,7 @@ describe("order status in words", () => {
 
   it("marks earlier steps done on the timeline, even skipped ones", async () => {
     const order = await place();
+    await confirmGatewayPayment({ tranId: order.gatewayTranId!, amount: order.total, reference: "BANK1" });
     const shipped = await setOrderStatus(order.id, "shipped");
     expect(timeline(shipped, await orderEvents(order.id)).map((s) => s.state)).toEqual(["done", "done", "done", "current", "upcoming"]);
   });

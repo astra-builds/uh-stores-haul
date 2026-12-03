@@ -7,7 +7,7 @@ import { db, resetDbForTests } from "@/lib/db";
 import { formatBDT } from "@/lib/money";
 import {
   GATEWAY_HOLD_MINUTES, OrderError, confirmGatewayPayment, createOrder, failGatewayPayment, findOrderForTracking,
-  getOrderByToken, releaseStaleGatewayOrders, setOrderStatus, startGatewayAttempt,
+  gatewayConfigured, getOrderByToken, releaseStaleGatewayOrders, setOrderStatus, startGatewayAttempt,
 } from "@/lib/orders";
 import { saveSettings } from "@/lib/settings";
 import { checkoutSchema, normalisePhone, type CheckoutInput } from "@/lib/validation";
@@ -102,6 +102,24 @@ describe("placing orders", () => {
     await setOrderStatus(order.id, "confirmed");
     expect(await stockOf()).toBe(before - 2);
     expect((await setOrderStatus(order.id, "delivered")).paymentStatus).toBe("paid");
+  });
+});
+
+describe("sandbox safety", () => {
+  it("hides test-mode payment in production unless a test site opts in", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const before = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    env.SSLCZ_LIVE = "false";
+    delete env.SSLCZ_ALLOW_SANDBOX;
+    expect(gatewayConfigured()).toBe(false);
+    env.SSLCZ_ALLOW_SANDBOX = "true";
+    expect(gatewayConfigured()).toBe(true);
+    delete env.SSLCZ_ALLOW_SANDBOX;
+    env.SSLCZ_LIVE = "true";
+    expect(gatewayConfigured()).toBe(true);
+    env.SSLCZ_LIVE = "false";
+    env.NODE_ENV = before;
   });
 });
 

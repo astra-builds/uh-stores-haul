@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PaymentChip, StatusChip } from "@/components/admin/OrderBits";
+import { ActionButton } from "@/components/admin/ActionButton";
 import { PaymentControls, StatusControls } from "@/components/admin/OrderControls";
 import { METHOD_LABEL, PAYMENT_LABEL, describeEvent, formatDateTime, telLink, whatsappLink } from "@/lib/admin/labels";
 import { requireAdmin } from "@/lib/admin/session";
@@ -9,6 +10,7 @@ import { ZONE_LABEL } from "@/lib/delivery";
 import { formatBDT } from "@/lib/money";
 import { getOrder, orderEvents } from "@/lib/orders";
 import { SITE } from "@/lib/site";
+import { checkGatewayAction } from "../actions";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -24,7 +26,9 @@ export default async function OrderPage({ params }: Props) {
   const events = await orderEvents(order.id);
   const message = `Hello ${order.customerName}, this is ${SITE.name} about your order ${order.id} (${formatBDT(order.total)}).`;
   const shortStock = order.status !== "cancelled" && order.status === "pending" && events.some((e) => e.kind === "stock-short");
-  const mismatch = order.paymentStatus === "review" ? events.findLast((e) => e.kind === "payment-mismatch") : undefined;
+  const online = order.paymentMethod === "sslcommerz";
+  const held = online && order.paymentStatus === "review" ? events.findLast((e) => e.kind === "payment:review" && e.detail) : undefined;
+  const duplicate = events.findLast((e) => e.kind === "payment-duplicate");
 
   return (
     <div className="grid gap-5">
@@ -47,6 +51,12 @@ export default async function OrderPage({ params }: Props) {
         <p className="adm-alert" data-tone="warn" role="alert">This order is cancelled but paid. Return {formatBDT(order.total)} to the customer, then mark it as refunded.</p>
       )}
 
+      {duplicate && (
+        <p className="adm-alert" data-tone="warn" role="alert">
+          This customer was charged a second time (reference {duplicate.detail}). Return the extra payment from your SSLCommerz panel.
+        </p>
+      )}
+
       <div className="adm-detail">
         <div className="adm-detail-side">
           <StatusControls order={order} />
@@ -59,8 +69,11 @@ export default async function OrderPage({ params }: Props) {
               <dt>Amount</dt><dd className="font-semibold">{formatBDT(order.total)}</dd>
               {order.trxId && <><dt>Transaction ID</dt><dd><strong className="adm-code adm-code-big">{order.trxId}</strong></dd></>}
             </dl>
-            {mismatch && <p className="adm-alert" data-tone="warn">{mismatch.detail}</p>}
+            {held && <p className="adm-alert break-words" data-tone="warn">Held for you to check. {held.detail}</p>}
             <PaymentControls order={order} />
+            {online && ["awaiting", "failed", "review"].includes(order.paymentStatus) && (
+              <ActionButton action={checkGatewayAction} fields={{ id: order.id }} label="Check with SSLCommerz" />
+            )}
           </section>
         </div>
 

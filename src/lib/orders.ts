@@ -12,8 +12,14 @@ import type { CheckoutData } from "./validation";
 export const GATEWAY_HOLD_MINUTES = 45;
 const MAX_OPEN_ORDERS_PER_PHONE_PER_HOUR = 5;
 
+/**
+ * Sandbox payments cost the shopper nothing yet mark orders paid, so a production build offers
+ * online payment only with live credentials, unless a test deployment opts in explicitly.
+ */
 export function gatewayConfigured(): boolean {
-  return Boolean(process.env.SSLCZ_STORE_ID && process.env.SSLCZ_STORE_PASSWORD);
+  if (!process.env.SSLCZ_STORE_ID || !process.env.SSLCZ_STORE_PASSWORD) return false;
+  if (process.env.NODE_ENV !== "production" || process.env.SSLCZ_LIVE === "true") return true;
+  return process.env.SSLCZ_ALLOW_SANDBOX === "true";
 }
 
 export function availablePaymentMethods(settings: StoreSettings): PaymentMethod[] {

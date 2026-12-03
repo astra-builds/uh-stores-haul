@@ -29,6 +29,9 @@ using an API from memory (`params` and `searchParams` are Promises, `middleware`
 | `src/lib/` | Domain code. `orders.ts` is the only place that writes orders or moves stock. |
 | `src/lib/types.ts` | Shared types and the category, status and payment lists. |
 | `src/lib/validation.ts` | zod schemas for anything a shopper submits. |
+| `src/lib/payments/` | SSLCommerz client, server-side verification and callback handling. |
+| `src/lib/admin/` | Dashboard sessions, order rules, products, pictures, CSV. |
+| `src/components/landing/` | The opening and the three.js walk through the ring. |
 | `src/lib/seed.ts` | Starting catalogue (placeholder prices and stock). |
 | `src/app/(store)/` | Shopper pages. Dynamic by default. |
 | `src/app/admin/` | Owner dashboard. |

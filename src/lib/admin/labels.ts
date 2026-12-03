@@ -63,6 +63,7 @@ export function describeEvent(kind: string, detail: string | null): { title: str
     "payment-started": "Customer went to online payment",
     "payment-expired": "Online payment ran out of time",
     "payment-mismatch": "Online payment amount did not match",
+    "payment-duplicate": "Charged a second time",
     "stock-short": "Paid, but there was not enough stock",
   };
   // The gateway's attempt number means nothing to the owner.

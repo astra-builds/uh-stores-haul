@@ -1,5 +1,2 @@
-/**
- * Amounts set in Bodoni use a small optical size. At the display size its hairlines nearly vanish,
- * and a total has to be unmistakable on a phone.
- */
-export const FIGURES = "font-display [font-variation-settings:'opsz'_14]";
+/** Totals use the shop's price style (see `.price` in globals.css), so a 4 can never read as a 1. */
+export const FIGURES = "price";
