@@ -303,6 +303,10 @@ export async function setOrderStatus(id: string, status: OrderStatus): Promise<O
     if (!found) throw new OrderError("Order not found.");
     const { order, stockHeld } = found;
     if (order.status === status) return order;
+    const unfinished = order.paymentStatus === "awaiting" || order.paymentStatus === "failed";
+    if (order.paymentMethod === "sslcommerz" && unfinished && status !== "cancelled") {
+      throw new OrderError("The online payment for this order is not finished. Wait for it, or cancel the order.");
+    }
     let held = stockHeld;
     if (status === "cancelled" && held) {
       await returnStock(tx, order.items);

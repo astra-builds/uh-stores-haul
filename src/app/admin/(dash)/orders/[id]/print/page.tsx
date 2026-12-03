@@ -33,7 +33,7 @@ export default async function PackingSlipPage({ params }: Props) {
       <article className="panel adm-slip">
         <header className="flex flex-wrap justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl">{SITE.name}</h1>
+            <h1 className="serif-small text-2xl">{SITE.name}</h1>
             {settings.supportPhone && <p>{settings.supportPhone}</p>}
           </div>
           <div className="sm:text-right">

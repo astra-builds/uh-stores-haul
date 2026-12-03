@@ -3,6 +3,7 @@
 
 @layer components {
   .adm { --tabs: 4.25rem; min-height: 100dvh; padding-bottom: calc(var(--tabs) + env(safe-area-inset-bottom)); font-size: 1rem; line-height: 1.5; }
+  .adm :is(h1, h2, h3) { font-variation-settings: "opsz" 14; }
   .adm .t-2 { font-size: clamp(1.75rem, 3vw, 2.25rem); }
   .adm .t-3 { font-size: 1.25rem; }
   .adm-main { width: 100%; max-width: 70rem; margin-inline: auto; padding: 1.25rem 1rem 3rem; }
@@ -10,7 +11,7 @@
 
   /* Top bar and, on a phone, tabs along the bottom. */
   .adm-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.55rem 1rem; background: var(--color-velvet); color: var(--color-champagne); }
-  .adm-brand { display: flex; align-items: center; gap: 0.55rem; font-family: var(--font-display); font-size: 1.1rem; white-space: nowrap; }
+  .adm-brand { display: flex; align-items: center; gap: 0.55rem; font-family: var(--font-display); font-variation-settings: "opsz" 12; font-size: 1.1rem; white-space: nowrap; }
   .adm-bar-end { display: flex; align-items: center; }
   .adm-bar-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: 0.55rem; font-size: 0.95rem; border-radius: 8px; white-space: nowrap; }
   .adm-bar-link:hover { background: var(--color-velvet-soft); }
