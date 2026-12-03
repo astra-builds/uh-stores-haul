@@ -60,6 +60,7 @@ export function Gate({ children }: { children: React.ReactNode }) {
           let visible = true;
           let started = 0;
           let smooth = -1;
+          let last = 0;
 
           const resize = () => scene.resize(el.clientWidth, el.clientHeight);
           resize();
@@ -79,7 +80,10 @@ export function Gate({ children }: { children: React.ReactNode }) {
             const travel = Math.max(1, rect.height - el.clientHeight);
             const target = Math.min(1, Math.max(0, -rect.top / travel));
             // Ease towards the scroll position so wheel steps feel like a camera, not a slideshow.
-            smooth = smooth < 0 || Math.abs(target - smooth) > 0.45 ? target : smooth + (target - smooth) * 0.14;
+            // Timed rather than per frame, so slow phones keep up with the finger just as quickly.
+            const ease = 1 - Math.exp(-Math.min(0.25, (ms - (last || ms - 16)) / 1000) * 9);
+            last = ms;
+            smooth = smooth < 0 || Math.abs(target - smooth) > 0.45 ? target : smooth + (target - smooth) * ease;
             const p = Math.abs(target - smooth) < 0.0005 ? target : smooth;
 
             const frame = scene.render(p, (ms - started) / 1000);

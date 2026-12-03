@@ -203,9 +203,10 @@ export function createRingsScene(canvas: HTMLCanvasElement) {
       const calm = 1 - turn;
 
       // Opening composition: to the right of the headline on wide screens, above it on phones.
+      const squat = portrait && height < 720; // short phones need the rings higher and smaller
       const restX = portrait ? 0 : Math.min(2.5, camera.aspect * 1.3);
-      const restY = portrait ? 1.45 : 0.05;
-      const restScale = portrait ? 0.7 : 1;
+      const restY = squat ? 1.85 : portrait ? 1.45 : 0.05;
+      const restScale = squat ? 0.55 : portrait ? 0.7 : 1;
       jewels.position.set(lerp(restX, 0, turn), lerp(restY, 0, turn), 0);
       jewels.scale.setScalar(lerp(restScale, 1, turn));
 
