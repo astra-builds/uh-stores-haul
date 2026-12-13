@@ -109,6 +109,7 @@ export type StoreSettings = {
   nagadNumber: string;
   codEnabled: boolean;
   supportPhone: string;
+  supportEmail: string;
   whatsappNumber: string;
   facebookUrl: string;
   announcement: string;

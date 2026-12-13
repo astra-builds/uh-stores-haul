@@ -91,6 +91,7 @@ export function SettingsForm({ initial }: { initial: StoreSettings }) {
           {input("supportPhone", "Support phone", { mode: "tel", placeholder: "01XXXXXXXXX", hint: "Leave empty to hide it." })}
           {input("whatsappNumber", "WhatsApp number", { mode: "tel", placeholder: "01XXXXXXXXX", hint: "Leave empty to hide it." })}
         </div>
+        {input("supportEmail", "Contact email", { max: 120, hint: "Shown to shoppers. Leave empty to hide it." })}
         {input("facebookUrl", "Facebook page link", { mode: "url", placeholder: "https://www.facebook.com/yourpage", hint: "Leave empty to hide it." })}
         {input("announcement", "Announcement", { max: 120, hint: "A short line shown to shoppers. Leave empty for none." })}
       </section>

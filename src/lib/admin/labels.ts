@@ -64,6 +64,7 @@ export function describeEvent(kind: string, detail: string | null): { title: str
     "payment-expired": "Online payment ran out of time",
     "payment-mismatch": "Online payment amount did not match",
     "payment-duplicate": "Charged a second time",
+    "owner-notified": "WhatsApp message sent to you",
     "stock-short": "Paid, but there was not enough stock",
   };
   // The gateway's attempt number means nothing to the owner.

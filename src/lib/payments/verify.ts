@@ -6,6 +6,7 @@ import {
   OrderError, confirmGatewayPayment, failGatewayPayment, gatewayConfigured, getOrder, getOrderByTranId,
   holdGatewayPayment, orderEvents, startGatewayAttempt,
 } from "@/lib/orders";
+import { notifyOwnerLater } from "@/lib/notify";
 import type { Order } from "@/lib/types";
 import { GatewayError, createSession, queryTransactions, validateTransaction, type GatewayRecord } from "./sslcommerz";
 
@@ -59,6 +60,8 @@ async function apply(record: GatewayRecord, tranId: string, order: Order): Promi
   const updated = reason
     ? await holdGatewayPayment({ tranId, reference, reason })
     : await confirmGatewayPayment({ tranId, amount, reference });
+  // Online orders are announced once money is in (or needs checking), not while the shopper is still paying.
+  notifyOwnerLater(updated);
   return { result: resultFor(updated), order: updated };
 }
 

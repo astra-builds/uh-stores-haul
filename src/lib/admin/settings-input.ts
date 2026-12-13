@@ -38,6 +38,7 @@ export const settingsSchema = z.object({
   nagadNumber: optionalPhone,
   codEnabled: z.boolean(),
   supportPhone: optionalPhone,
+  supportEmail: z.union([z.literal(""), z.email("Check the email address, or leave it empty.")]),
   whatsappNumber: optionalPhone,
   facebookUrl: httpsUrl,
   announcement: z.string().trim().max(120, "Keep the announcement under 120 characters."),

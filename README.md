@@ -42,6 +42,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 | `DATABASE_AUTH_TOKEN` | Token for a hosted database. Empty for a local file. The names Turso's Vercel integration creates also work. |
 | `ADMIN_PASSWORD` | Dashboard password, at least 10 characters. |
 | `SESSION_SECRET` | Random string, at least 32 characters. |
+| `ORDER_WHATSAPP_NUMBER`, `CALLMEBOT_API_KEY` | Sends each order's items to the owner on WhatsApp through CallMeBot. Leave empty to turn off. |
 | `SSLCZ_STORE_ID`, `SSLCZ_STORE_PASSWORD` | SSLCommerz credentials. Leave both empty to hide online payment. |
 | `SSLCZ_LIVE` | `true` only with live credentials. Otherwise the sandbox is used. |
 | `SSLCZ_ALLOW_SANDBOX` | A production build hides sandbox payment, which would mark orders paid for free. `true` only on a private test site. |

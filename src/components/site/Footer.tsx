@@ -37,6 +37,7 @@ export async function Footer() {
               <li><Link className="hover:text-champagne" href="/track">Track your order</Link></li>
               <li><Link className="hover:text-champagne" href="/delivery">Delivery, payment and returns</Link></li>
               {settings.supportPhone && <li><a className="hover:text-champagne" href={`tel:${settings.supportPhone}`}>Call {settings.supportPhone}</a></li>}
+              {settings.supportEmail && <li><a className="break-all hover:text-champagne" href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a></li>}
               {whatsapp && <li><a className="hover:text-champagne" href={`https://wa.me/${whatsapp}`} rel="noopener noreferrer" target="_blank">Message us on WhatsApp</a></li>}
               {settings.facebookUrl && <li><a className="hover:text-champagne" href={settings.facebookUrl} rel="noopener noreferrer" target="_blank">Follow us on Facebook</a></li>}
             </ul>

@@ -8,6 +8,7 @@ import { quoteCart } from "@/app/actions/quote";
 import { clientAddress } from "@/lib/client-address";
 import { deliveryFee } from "@/lib/delivery";
 import { formatBDT } from "@/lib/money";
+import { notifyOwnerLater } from "@/lib/notify";
 import { OrderError, createOrder } from "@/lib/orders";
 import { beginPayment } from "@/lib/payments/verify";
 import { getSettings } from "@/lib/settings";
@@ -87,7 +88,10 @@ export async function placeOrder(input: unknown, shownTotal: number): Promise<Pl
 
     const order = await createOrder(data);
     const result = { ok: true as const, orderPath: `/order/${order.id}?t=${encodeURIComponent(order.accessToken)}` };
-    if (order.paymentMethod !== "sslcommerz") return { ...result, payUrl: null };
+    if (order.paymentMethod !== "sslcommerz") {
+      notifyOwnerLater(order);
+      return { ...result, payUrl: null };
+    }
     // The order exists from here on. If the gateway fails, its page offers another try.
     try {
       const payment = await beginPayment(order);
