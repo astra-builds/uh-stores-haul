@@ -20,7 +20,7 @@ type Props = {
   methods: PaymentMethod[];
   settings: Pick<
     StoreSettings,
-    "deliveryDhaka" | "deliveryOutside" | "etaDhaka" | "etaOutside" | "bkashNumber" | "nagadNumber" | "whatsappNumber" | "supportPhone" | "facebookUrl"
+    "deliveryDhaka" | "deliveryOutside" | "etaDhaka" | "etaOutside" | "bkashNumber" | "nagadNumber" | "whatsappNumber" | "supportPhone" | "supportEmail" | "facebookUrl"
   >;
   testMode: boolean;
 };

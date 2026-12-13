@@ -7,9 +7,10 @@ import { cart, useCart } from "@/components/cart/cart-store";
 import { formatBDT } from "@/lib/money";
 import type { Product } from "@/lib/types";
 import { MAX_QTY_PER_LINE } from "@/lib/validation";
+import { orderLink } from "@/lib/whatsapp-order";
 import { toCartLine } from "./to-cart-line";
 
-export function ProductView({ product, categoryName, delivery }: { product: Product; categoryName: string; delivery: React.ReactNode }) {
+export function ProductView({ product, categoryName, delivery, whatsapp }: { product: Product; categoryName: string; delivery: React.ReactNode; whatsapp: string }) {
   const firstInStock = product.variants.find((v) => v.stock > 0) ?? product.variants[0];
   const [variantId, setVariantId] = useState(firstInStock?.id ?? "");
   const [shown, setShown] = useState(0);
@@ -115,7 +116,16 @@ export function ProductView({ product, categoryName, delivery }: { product: Prod
             </div>
             <button type="button" className="btn btn-primary flex-1" disabled={limit === 0} onClick={() => add(true)}>{addLabel}</button>
           </div>
-          <button type="button" className="btn btn-gold" disabled={soldOut} onClick={buyNow}>Buy now</button>
+          {whatsapp && !soldOut ? (
+            <a
+              className="btn btn-gold" target="_blank" rel="noopener noreferrer"
+              href={orderLink(whatsapp, [{ name: product.name, variantName: variant?.swatch ? variant.name : null, qty: Math.min(quantity, Math.max(1, stock)) }])}
+            >
+              Order on WhatsApp
+            </a>
+          ) : (
+            <button type="button" className="btn btn-gold" disabled={soldOut} onClick={buyNow}>{whatsapp ? "Sold out" : "Buy now"}</button>
+          )}
         </div>
 
         <div className="mt-8">{delivery}</div>

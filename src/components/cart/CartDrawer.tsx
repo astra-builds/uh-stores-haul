@@ -7,9 +7,10 @@ import { useEffect, useRef, useState } from "react";
 import { quoteCart } from "@/app/actions/quote";
 import { formatBDT } from "@/lib/money";
 import { MAX_QTY_PER_LINE } from "@/lib/validation";
+import { orderLink } from "@/lib/whatsapp-order";
 import { cart, useCart } from "./cart-store";
 
-export function CartDrawer() {
+export function CartDrawer({ whatsapp = "" }: { whatsapp?: string }) {
   const { lines, open, count, subtotal } = useCart();
   const dialog = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
@@ -96,8 +97,17 @@ export function CartDrawer() {
                 <span>Subtotal</span>
                 <span className="price text-2xl">{formatBDT(subtotal)}</span>
               </div>
-              <p className="hint">Delivery is added at checkout based on your area.</p>
-              <Link href="/checkout" className="btn btn-primary" onClick={() => cart.setOpen(false)}>Check out</Link>
+              {whatsapp ? (
+                <>
+                  <p className="hint">We confirm delivery and payment with you in the chat.</p>
+                  <a href={orderLink(whatsapp, lines)} target="_blank" rel="noopener noreferrer" className="btn btn-primary">Order on WhatsApp</a>
+                </>
+              ) : (
+                <>
+                  <p className="hint">Delivery is added at checkout based on your area.</p>
+                  <Link href="/checkout" className="btn btn-primary" onClick={() => cart.setOpen(false)}>Check out</Link>
+                </>
+              )}
               <button type="button" className="btn btn-line" onClick={() => cart.setOpen(false)}>Keep shopping</button>
             </div>
           </>

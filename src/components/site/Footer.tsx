@@ -4,6 +4,7 @@ import { availablePaymentMethods } from "@/lib/orders";
 import { getSettings } from "@/lib/settings";
 import { SITE } from "@/lib/site";
 import { CATEGORIES, type PaymentMethod } from "@/lib/types";
+import { orderNumber } from "@/lib/whatsapp-order";
 
 const PAYMENT_NAMES: Record<PaymentMethod, string> = {
   cod: "Cash on delivery",
@@ -14,7 +15,8 @@ const PAYMENT_NAMES: Record<PaymentMethod, string> = {
 
 export async function Footer() {
   const settings = await getSettings();
-  const methods = availablePaymentMethods(settings);
+  const chatOrders = Boolean(orderNumber());
+  const methods = chatOrders ? [] : availablePaymentMethods(settings);
   const whatsapp = settings.whatsappNumber.replace(/\D/g, "").replace(/^0/, "880");
   return (
     <footer className="bg-velvet text-champagne">
@@ -34,9 +36,10 @@ export async function Footer() {
           <div>
             <h2 className="t-3 mb-4">Help</h2>
             <ul className="grid gap-2 text-champagne/80">
-              <li><Link className="hover:text-champagne" href="/track">Track your order</Link></li>
+              {!chatOrders && <li><Link className="hover:text-champagne" href="/track">Track your order</Link></li>}
               <li><Link className="hover:text-champagne" href="/delivery">Delivery, payment and returns</Link></li>
               {settings.supportPhone && <li><a className="hover:text-champagne" href={`tel:${settings.supportPhone}`}>Call {settings.supportPhone}</a></li>}
+              {settings.supportEmail && <li><a className="break-all hover:text-champagne" href={`mailto:${settings.supportEmail}`}>{settings.supportEmail}</a></li>}
               {whatsapp && <li><a className="hover:text-champagne" href={`https://wa.me/${whatsapp}`} rel="noopener noreferrer" target="_blank">Message us on WhatsApp</a></li>}
               {settings.facebookUrl && <li><a className="hover:text-champagne" href={settings.facebookUrl} rel="noopener noreferrer" target="_blank">Follow us on Facebook</a></li>}
             </ul>

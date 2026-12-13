@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   nagadNumber: "",
   codEnabled: true,
   supportPhone: "",
+  supportEmail: "taimurrahaman149@gmail.com",
   whatsappNumber: "",
   facebookUrl: "",
   announcement: "Cash on delivery available across Bangladesh",

@@ -10,6 +10,7 @@ import { availablePaymentMethods } from "@/lib/orders";
 import { getSettings } from "@/lib/settings";
 import { SITE, siteUrl } from "@/lib/site";
 import { CATEGORIES } from "@/lib/types";
+import { orderNumber } from "@/lib/whatsapp-order";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -66,6 +67,7 @@ export default async function ProductPage({ params }: Props) {
       <ProductView
         key={product.id}
         product={product}
+        whatsapp={orderNumber()}
         categoryName={category?.name ?? "the shop"}
         delivery={
           <dl className="panel grid divide-y divide-line">
@@ -77,7 +79,7 @@ export default async function ProductPage({ params }: Props) {
               <dt>Outside Dhaka, {settings.etaOutside}</dt>
               <dd className="price">{formatBDT(settings.deliveryOutside)}</dd>
             </div>
-            {methods.includes("cod") && <div className="px-5 py-3.5 text-muted">You can pay in cash when it arrives.</div>}
+            {!orderNumber() && methods.includes("cod") && <div className="px-5 py-3.5 text-muted">You can pay in cash when it arrives.</div>}
           </dl>
         }
       />
