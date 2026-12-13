@@ -14,7 +14,9 @@ const LINKS = [
   { href: "/track", label: "Track order" },
 ];
 
-export function Header() {
+export function Header({ tracking = true }: { tracking?: boolean }) {
+  // Chat orders are not recorded on the site, so there is nothing to track.
+  const links = tracking ? LINKS : LINKS.filter((l) => l.href !== "/track");
   const { count } = useCart();
   const pathname = usePathname();
   const menu = useRef<HTMLDialogElement>(null);
@@ -34,7 +36,7 @@ export function Header() {
       <div className="shell flex h-[4.75rem] items-center justify-between gap-3">
         <Wordmark />
         <nav aria-label="Main" className="hidden gap-8 lg:flex">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <Link key={l.href} href={l.href} className="site-nav-link">{l.label}</Link>
           ))}
         </nav>
@@ -59,7 +61,7 @@ export function Header() {
           </button>
         </div>
         <nav aria-label="Menu" className="shell grid gap-2 pt-8">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <Link key={l.href} href={l.href} onClick={() => menu.current?.close()} className="serif-small border-b border-champagne/15 py-4 text-3xl">{l.label}</Link>
           ))}
         </nav>

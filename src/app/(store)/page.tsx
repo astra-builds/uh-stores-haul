@@ -9,6 +9,7 @@ import { formatBDT } from "@/lib/money";
 import { availablePaymentMethods } from "@/lib/orders";
 import { getSettings } from "@/lib/settings";
 import { CATEGORIES, type CategoryId, type Product } from "@/lib/types";
+import { orderNumber } from "@/lib/whatsapp-order";
 
 const COVERS: Record<CategoryId, string> = {
   bangles: "/products/honeycomb-bangle.webp",
@@ -41,11 +42,12 @@ export default async function Home() {
     const photo = p.images.find((i) => i.kind === "photo");
     return photo ? [{ product: p, photo }] : [];
   });
-  const payAtDoor = availablePaymentMethods(settings).includes("cod");
+  const chatOrders = Boolean(orderNumber());
+  const payAtDoor = !chatOrders && availablePaymentMethods(settings).includes("cod");
 
   const steps = [
-    { title: "Fill your bag", body: "Pick colours and quantities, then check out in a minute. No account needed." },
-    { title: "We confirm", body: "We check your order and your payment, and call or message you if anything needs a word." },
+    { title: "Fill your bag", body: chatOrders ? "Pick colours and quantities, then send your order to us on WhatsApp." : "Pick colours and quantities, then check out in a minute. No account needed." },
+    { title: "We confirm", body: chatOrders ? "We reply in the chat to settle delivery and payment with you." : "We check your order and your payment, and call or message you if anything needs a word." },
     { title: "Packed and sent", body: "Your parcel is wrapped, labelled and handed to the courier." },
     {
       title: "At your door",

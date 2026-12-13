@@ -324,20 +324,6 @@ export async function orderStats() {
   };
 }
 
-/** True for the first caller only, so a job tied to an order runs once. */
-export async function claimEvent(orderId: string, kind: string): Promise<boolean> {
-  return writeTx(async (tx) => {
-    const seen = await tx.execute({ sql: "SELECT 1 FROM order_events WHERE order_id = ? AND kind = ? LIMIT 1", args: [orderId, kind] });
-    if (seen.rows.length) return false;
-    await logEvent(tx, orderId, kind);
-    return true;
-  });
-}
-
-export async function releaseEvent(orderId: string, kind: string): Promise<void> {
-  await writeTx((tx) => tx.execute({ sql: "DELETE FROM order_events WHERE order_id = ? AND kind = ?", args: [orderId, kind] }));
-}
-
 export async function orderEvents(orderId: string) {
   const client = await db();
   const { rows } = await client.execute({ sql: "SELECT * FROM order_events WHERE order_id = ? ORDER BY id", args: [orderId] });
