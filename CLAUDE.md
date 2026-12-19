@@ -31,7 +31,7 @@ using an API from memory (`params` and `searchParams` are Promises, `middleware`
 | `src/lib/validation.ts` | zod schemas for anything a shopper submits. |
 | `src/lib/payments/` | SSLCommerz client, server-side verification and callback handling. |
 | `src/lib/admin/` | Dashboard sessions, order rules, products, pictures, CSV. |
-| `src/components/landing/` | The opening and the three.js walk through the ring. |
+| `src/components/landing/` | The opening and the three.js walk through the ring, and the "mood film" (`MoodFilm.tsx`, timeline and camera in `mood-film.ts`). |
 | `src/lib/seed.ts` | Starting catalogue (placeholder prices and stock). |
 | `src/app/(store)/` | Shopper pages. Dynamic by default. |
 | `src/app/admin/` | Owner dashboard. |
@@ -60,7 +60,8 @@ Porcelain shop floor, mulberry velvet and the logo's thick-to-thin gold.
   Small serif text uses `.serif-small`.
 - Reuse `.shell`, `.t-1/.t-2/.t-3`, `.btn-*`, `.input`, `.field`, `.panel`, `.tray`, `.link`.
 - Gold `#a97e45` is for borders and large type. Small text uses `ink`, `bronze` or `muted`.
-- The 3D rings on the landing page are the one showpiece. Keep everything else quiet.
+- Two showpieces: the 3D rings on the landing page, and the mood film under "A compartment for every mood" (one picture, a camera that visits five pieces). Keep everything else quiet.
+- The mood film runs off one scroll loop that writes to a canvas; nothing goes through React state while scrolling. Stops are listed in `STOPS` (`mood-film.ts`); each shows the shop's closest real product, with its own picture and live price, because the model's styling pieces are illustrative. The picture is `public/film/mood-portrait.webp` and is AI-made; keep it labelled.
 - Avoid: all-caps labels, eyebrow text above headings, one-word colour accents in headlines, arrows
   on buttons, middle-dot strings, identical rounded cards with grey shadows, fade-up on every section.
 - Copy is plain and specific, sentence case. A button names what happens; errors say how to fix it.

@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Gate } from "@/components/landing/Gate";
+import { MoodFilm, type MoodItem } from "@/components/landing/MoodFilm";
+import { STOPS, pickVariant } from "@/components/landing/mood-film";
 import { AddButton } from "@/components/product/AddButton";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Rail } from "@/components/product/Rail";
@@ -33,6 +35,11 @@ export default async function Home() {
   };
   const welcome = pick(WELCOME);
   const spotlight = bySlug.get("blossom-pearl-drops") ?? featured[0];
+  // A stop whose product is hidden or gone is left out, so the film never points at nothing.
+  const moodItems: MoodItem[] = STOPS.flatMap((stop) => {
+    const product = bySlug.get(stop.slug);
+    return product ? [{ stop, product, variantId: pickVariant(product, stop.variant)?.id ?? null }] : [];
+  });
   const categories = CATEGORIES.map((c) => {
     const own = products.filter((p) => p.category === c.id);
     return { ...c, count: own.length, from: Math.min(...own.map((p) => p.price)), cover: own.length ? COVERS[c.id] : null };
@@ -75,9 +82,12 @@ export default async function Home() {
         </div>
       </Gate>
 
-      <section id="categories" className="shell py-24 md:py-36">
+      {moodItems.length >= 3 && <MoodFilm items={moodItems} />}
+
+      <div id="categories" className="mood-sheet">
+      <section className="shell py-24 md:py-36">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
-          <h2 className="t-1 max-w-[12em]">A compartment for every mood</h2>
+          {moodItems.length >= 3 ? <h2 className="t-1 max-w-[12em]">Or browse by category</h2> : <h2 className="t-1 max-w-[12em]">A compartment for every mood</h2>}
           <Link href="/shop" className="link">See everything</Link>
         </div>
         <div className="tray compartments">
@@ -92,6 +102,7 @@ export default async function Home() {
           ))}
         </div>
       </section>
+      </div>
 
       <section className="pb-24 md:pb-36" aria-label="Highlights">
         <Rail title="In the spotlight" intro="The pieces we would show you first.">
